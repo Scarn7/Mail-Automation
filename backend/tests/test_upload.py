@@ -41,7 +41,7 @@ def _future_dates() -> tuple[date, date]:
 
 def test_rejects_xls_and_other_extensions() -> None:
     resp = client.post(
-        "/upload",
+        "/api/upload",
         files={"file": ("legacy.xls", b"dummy", "application/vnd.ms-excel")},
     )
     assert resp.status_code == 400
@@ -50,7 +50,7 @@ def test_rejects_xls_and_other_extensions() -> None:
 
 def test_rejects_empty_file() -> None:
     resp = client.post(
-        "/upload",
+        "/api/upload",
         files={
             "file": (
                 "empty.xlsx",
@@ -65,7 +65,7 @@ def test_rejects_empty_file() -> None:
 def test_rejects_file_over_5mb() -> None:
     oversized = b"x" * (5 * 1024 * 1024 + 1)
     resp = client.post(
-        "/upload",
+        "/api/upload",
         files={
             "file": (
                 "huge.xlsx",
@@ -79,7 +79,7 @@ def test_rejects_file_over_5mb() -> None:
 
 def test_rejects_corrupt_xlsx() -> None:
     resp = client.post(
-        "/upload",
+        "/api/upload",
         files={
             "file": (
                 "corrupt.xlsx",
@@ -95,7 +95,7 @@ def test_missing_columns_returns_400_listing_them() -> None:
     headers = [c for c in REQUIRED_COLUMNS if c not in ("VCE ID", "Last Date")]
     data = _make_xlsx(headers, [])
     resp = client.post(
-        "/upload",
+        "/api/upload",
         files={
             "file": (
                 "missing.xlsx",
@@ -147,7 +147,7 @@ def test_header_matching_reordered_case_whitespace_extra_blank_and_first_sheet()
     ]
     data = _make_xlsx(headers, rows, extra_sheet_rows=[["ShouldBeIgnored"]])
     resp = client.post(
-        "/upload",
+        "/api/upload",
         files={
             "file": (
                 "valid.xlsx",

@@ -1,3 +1,4 @@
+import { API_URL, apiUrl } from "../config";
 import type {
   DocumentTemplatesResponse,
   EmailAttachmentSpec,
@@ -14,9 +15,7 @@ export interface UploadProgress {
   percent: number;
 }
 
-const API_BASE_URL = (
-  import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000"
-).replace(/\/+$/, "");
+const API_BASE_URL = API_URL;
 
 function extractErrorMessage(responseText: string, status: number): string {
   try {
@@ -56,7 +55,7 @@ function uploadExcelToPath(
     formData.append("file", file);
 
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `${API_BASE_URL}${path}`);
+    xhr.open("POST", apiUrl(path));
 
     xhr.upload.addEventListener("progress", (event) => {
       if (!onProgress) {
@@ -137,7 +136,7 @@ export class ApiError extends Error {
 export async function getEmailStatus(): Promise<EmailStatusResponse> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}/email/status`);
+    response = await fetch(apiUrl("/email/status"));
   } catch {
     throw new Error(
       `Could not reach the backend at ${API_BASE_URL} to check SMTP configuration.`
@@ -182,7 +181,7 @@ export async function saveEmailConfig(payload: {
 }): Promise<EmailStatusResponse> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}/email/config`, {
+    response = await fetch(apiUrl("/email/config"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -213,7 +212,7 @@ export async function sendEmail(payload: {
 }): Promise<SendEmailResponse> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}/email/send`, {
+    response = await fetch(apiUrl("/email/send"), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -253,7 +252,7 @@ export async function sendEmail(payload: {
 }
 
 export async function getDocumentTemplates(): Promise<DocumentTemplatesResponse> {
-  const response = await fetch(`${API_BASE_URL}/documents/templates`);
+  const response = await fetch(apiUrl("/documents/templates"));
   const text = await response.text();
   if (!response.ok) {
     throw new ApiError(extractErrorMessage(text, response.status), response.status);
@@ -265,7 +264,7 @@ export async function renderDocument(payload: {
   template_text: string;
   data: Record<string, string>;
 }): Promise<RenderDocumentResponse> {
-  const response = await fetch(`${API_BASE_URL}/documents/render`, {
+  const response = await fetch(apiUrl("/documents/render"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -278,7 +277,7 @@ export async function renderDocument(payload: {
 }
 
 async function postForBlob(path: string, payload: unknown): Promise<Blob> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(apiUrl(path), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),

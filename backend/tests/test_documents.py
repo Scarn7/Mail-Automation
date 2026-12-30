@@ -42,7 +42,7 @@ def _phase2_sample_bytes() -> bytes:
 
 def test_phase2_sheet_upload_accepts_external_domains_and_carries_fields() -> None:
     resp = client.post(
-        "/upload",
+        "/api/upload",
         files={
             "file": (
                 "phase2_faculty.xlsx",
@@ -95,7 +95,7 @@ def test_phase2_bad_email_missing_email_duplicate_warning_and_multirow_merge() -
         ["Empty Email", "", "College C", "EEE", "Chemistry"],
     ]
     resp = client.post(
-        "/upload",
+        "/api/upload",
         files={
             "file": (
                 "phase2_edges.xlsx",
@@ -122,7 +122,7 @@ def test_phase2_bad_email_missing_email_duplicate_warning_and_multirow_merge() -
 
 
 def test_default_templates_endpoint_and_render_substitution() -> None:
-    t_resp = client.get("/documents/templates")
+    t_resp = client.get("/api/documents/templates")
     assert t_resp.status_code == 200
     templates = t_resp.json()
     assert "requesting_letter" in templates
@@ -134,7 +134,7 @@ def test_default_templates_endpoint_and_render_substitution() -> None:
 
     # Case-insensitive and whitespace-tolerant placeholder matching + missing reporting
     r_resp = client.post(
-        "/documents/render",
+        "/api/documents/render",
         json={
             "template_text": (
                 "Dear {{  faculty   name }},\n\n"
@@ -160,7 +160,7 @@ def test_default_templates_endpoint_and_render_substitution() -> None:
 
 def test_docx_generation_opens_with_python_docx_and_preserves_missing_markers() -> None:
     resp = client.post(
-        "/documents/docx",
+        "/api/documents/docx",
         json={
             "filename": "Requesting Letter Kumar.docx",
             "template_text": (
@@ -198,7 +198,7 @@ def test_docx_generation_opens_with_python_docx_and_preserves_missing_markers() 
 
 def test_docx_zip_contains_sanitized_per_faculty_letters() -> None:
     resp = client.post(
-        "/documents/docx-zip",
+        "/api/documents/docx-zip",
         json={
             "letter_type": "Requesting Letter",
             "template_text": "Faculty: {{Faculty Name}}\n\nCollege: {{College}}",
@@ -224,7 +224,7 @@ def test_docx_zip_contains_sanitized_per_faculty_letters() -> None:
 
 def test_documents_input_size_limits() -> None:
     oversized = client.post(
-        "/documents/render",
+        "/api/documents/render",
         json={"template_text": "x" * 50_001, "data": {}},
     )
     assert oversized.status_code == 422
@@ -241,7 +241,7 @@ def test_external_upload_endpoint_forces_external_mode_even_with_phase1_headers(
 
     # Phase 2 /external/upload accepts it cleanly.
     ext_resp = client.post(
-        "/external/upload",
+        "/api/external/upload",
         files={
             "file": (
                 "external_mixed.xlsx",
@@ -265,7 +265,7 @@ def test_external_upload_endpoint_forces_external_mode_even_with_phase1_headers(
 
     # Phase 1 /upload still enforces allocation columns when those headers are present.
     p1_resp = client.post(
-        "/upload",
+        "/api/upload",
         files={
             "file": (
                 "external_mixed.xlsx",
@@ -313,7 +313,7 @@ def test_send_email_attaches_generated_docx_letter(monkeypatch) -> None:
 
     try:
         resp = client.post(
-            "/email/send",
+            "/api/email/send",
             json={
                 "draft_id": "ext:kumar@collegeb.edu:att1",
                 "to": "kumar@collegeb.edu",

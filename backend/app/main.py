@@ -41,6 +41,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(upload_router)
-app.include_router(email_router)
-app.include_router(documents_router)
+app.include_router(upload_router, prefix="/api")
+app.include_router(email_router, prefix="/api")
+app.include_router(documents_router, prefix="/api")

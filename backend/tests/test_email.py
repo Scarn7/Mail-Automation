@@ -100,7 +100,7 @@ def test_email_status_never_leaks_secrets(monkeypatch) -> None:
         SMTP_USERNAME="secret-user",
         SMTP_PASSWORD="super-secret-password",
     )
-    resp = client.get("/email/status")
+    resp = client.get("/api/email/status")
     assert resp.status_code == 200
     assert resp.json() == {
         "configured": True,
@@ -131,7 +131,7 @@ def test_connection_opened_and_authenticated_once_for_multiple_sends(monkeypatch
 
     for i in range(1, 4):
         resp = client.post(
-            "/email/send",
+            "/api/email/send",
             json={
                 "draft_id": f"reuse-{i}",
                 "to": f"faculty{i}@vardhaman.org",
@@ -173,7 +173,7 @@ def test_idle_or_dead_connection_is_replaced_before_next_send(monkeypatch) -> No
 
     # Send 1 opens connection #1
     r1 = client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "conn-1", "to": "a@vardhaman.org", "subject": "S1", "body": "B1"},
     )
     assert r1.json()["status"] == "sent"
@@ -182,7 +182,7 @@ def test_idle_or_dead_connection_is_replaced_before_next_send(monkeypatch) -> No
     # Idle past 60s -> replaced BEFORE send 2
     now["t"] = 200.0
     r2 = client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "conn-2", "to": "b@vardhaman.org", "subject": "S2", "body": "B2"},
     )
     assert r2.json()["status"] == "sent"
@@ -196,7 +196,7 @@ def test_idle_or_dead_connection_is_replaced_before_next_send(monkeypatch) -> No
     instances[1].noop = broken_noop
     now["t"] = 205.0
     r3 = client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "conn-3", "to": "c@vardhaman.org", "subject": "S3", "body": "B3"},
     )
     assert r3.json()["status"] == "sent"
@@ -230,7 +230,7 @@ def test_failed_send_not_retried_and_next_email_opens_fresh_conn(monkeypatch) ->
     monkeypatch.setattr(email_sender.smtplib, "SMTP", factory)
 
     r1 = client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "fail-1", "to": "a@vardhaman.org", "subject": "S1", "body": "B1"},
     )
     assert r1.status_code == 200
@@ -240,7 +240,7 @@ def test_failed_send_not_retried_and_next_email_opens_fresh_conn(monkeypatch) ->
 
     # Next email opens a fresh connection and succeeds
     r2 = client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "ok-2", "to": "b@vardhaman.org", "subject": "S2", "body": "B2"},
     )
     assert r2.status_code == 200
@@ -250,7 +250,7 @@ def test_failed_send_not_retried_and_next_email_opens_fresh_conn(monkeypatch) ->
 
     # Failed draft can be re-sent manually on the healthy connection
     r1_retry = client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "fail-1", "to": "a@vardhaman.org", "subject": "S1", "body": "B1"},
     )
     assert r1_retry.status_code == 200
@@ -307,20 +307,20 @@ def test_oauth2_app_and_token_cached_across_reconnects(monkeypatch, caplog) -> N
     caplog.set_level(logging.INFO)
 
     r1 = client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "oa-1", "to": "a@vardhaman.org", "subject": "S1", "body": "B1"},
     )
     assert r1.json()["status"] == "sent"
     # Second send reuses persistent connection -> no re-auth
     r2 = client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "oa-2", "to": "b@vardhaman.org", "subject": "S2", "body": "B2"},
     )
     assert r2.json()["status"] == "sent"
     # Force reconnect -> MSAL silent cache hit, NOT a second token fetch
     email_sender.close_smtp_connection()
     r3 = client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "oa-3", "to": "c@vardhaman.org", "subject": "S3", "body": "B3"},
     )
     assert r3.json()["status"] == "sent"
@@ -354,7 +354,7 @@ def test_auth_failure_microsoft_basic_auth_message(monkeypatch) -> None:
     monkeypatch.setattr(email_sender.smtplib, "SMTP", AuthFailSMTP)
 
     resp = client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "d-auth", "to": "faculty@vardhaman.org", "subject": "Subj", "body": "Body"},
     )
     assert resp.status_code == 200
@@ -374,7 +374,7 @@ def test_recipient_refused_and_timeout(monkeypatch) -> None:
 
     monkeypatch.setattr(email_sender.smtplib, "SMTP", RefusedSMTP)
     r_ref = client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "d-rcpt", "to": "bad@vardhaman.org", "subject": "Subj", "body": "Body"},
     )
     assert r_ref.json()["status"] == "failed"
@@ -385,7 +385,7 @@ def test_recipient_refused_and_timeout(monkeypatch) -> None:
 
     monkeypatch.setattr(email_sender.smtplib, "SMTP", raise_timeout)
     r_to = client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "d-timeout", "to": "faculty@vardhaman.org", "subject": "Subj", "body": "Body"},
     )
     assert r_to.json()["status"] == "failed"
@@ -395,7 +395,7 @@ def test_recipient_refused_and_timeout(monkeypatch) -> None:
 def test_header_injection_rejected(monkeypatch) -> None:
     _set_env(monkeypatch)
     r1 = client.post(
-        "/email/send",
+        "/api/email/send",
         json={
             "draft_id": "d-inj-1",
             "to": "a@vardhaman.org\r\nBcc: evil@example.com",
@@ -406,7 +406,7 @@ def test_header_injection_rejected(monkeypatch) -> None:
     assert r1.status_code == 422
 
     r2 = client.post(
-        "/email/send",
+        "/api/email/send",
         json={
             "draft_id": "d-inj-2",
             "to": "a@vardhaman.org",
@@ -431,12 +431,12 @@ def test_duplicate_draft_id_returns_409(monkeypatch) -> None:
         "subject": "Subj",
         "body": "Body",
     }
-    assert client.post("/email/send", json=payload).json()["status"] == "sent"
-    assert client.post("/email/send", json=payload).status_code == 409
+    assert client.post("/api/email/send", json=payload).json()["status"] == "sent"
+    assert client.post("/api/email/send", json=payload).status_code == 409
 
     with email_router._state_lock:
         email_router._draft_states["d-inflight"] = "sending"
-    assert client.post("/email/send", json={**payload, "draft_id": "d-inflight"}).status_code == 409
+    assert client.post("/api/email/send", json={**payload, "draft_id": "d-inflight"}).status_code == 409
 
 
 def test_password_over_unencrypted_connection_is_refused(monkeypatch) -> None:
@@ -447,9 +447,9 @@ def test_password_over_unencrypted_connection_is_refused(monkeypatch) -> None:
         SMTP_USERNAME="coe-user",
         SMTP_PASSWORD="super-secret-password",
     )
-    assert client.get("/email/status").json()["configured"] is False
+    assert client.get("/api/email/status").json()["configured"] is False
     send_resp = client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "d-insecure", "to": "faculty@vardhaman.org", "subject": "Subj", "body": "Body"},
     )
     assert send_resp.json()["status"] == "failed"
@@ -478,7 +478,7 @@ def test_min_send_interval_pacing(monkeypatch) -> None:
     monkeypatch.setattr(email_sender.smtplib, "SMTP", EventSMTP)
 
     assert client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "i-1", "to": "a@vardhaman.org", "subject": "S1", "body": "B1"},
     ).json()["status"] == "sent"
     assert sleeps == []
@@ -486,7 +486,7 @@ def test_min_send_interval_pacing(monkeypatch) -> None:
     # Long ago (> 2s) -> no sleep
     now["t"] = 110.0
     assert client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "i-2", "to": "b@vardhaman.org", "subject": "S2", "body": "B2"},
     ).json()["status"] == "sent"
     assert sleeps == []
@@ -494,7 +494,7 @@ def test_min_send_interval_pacing(monkeypatch) -> None:
     # Close together (0.7s elapsed) -> sleeps only remaining 1.3s
     now["t"] = 110.7
     assert client.post(
-        "/email/send",
+        "/api/email/send",
         json={"draft_id": "i-3", "to": "c@vardhaman.org", "subject": "S3", "body": "B3"},
     ).json()["status"] == "sent"
     assert len(sleeps) == 1
@@ -510,7 +510,7 @@ def test_save_smtp_config_endpoint_writes_env_and_never_returns_password(monkeyp
     monkeypatch.setenv("SMTP_PASSWORD", "old-pass")
 
     resp = client.post(
-        "/email/config",
+        "/api/email/config",
         json={
             "sender_email": "test.sender@gmail.com",
             "password": "abcd efgh ijkl mnop",
@@ -535,7 +535,7 @@ def test_save_smtp_config_endpoint_writes_env_and_never_returns_password(monkeyp
     assert "SENDER_EMAIL=test.sender@gmail.com" in written
 
     bad_sec = client.post(
-        "/email/config",
+        "/api/email/config",
         json={
             "sender_email": "test.sender@gmail.com",
             "password": "pw",
@@ -547,7 +547,7 @@ def test_save_smtp_config_endpoint_writes_env_and_never_returns_password(monkeyp
     assert bad_sec.status_code == 400
 
     bad_nl = client.post(
-        "/email/config",
+        "/api/email/config",
         json={
             "sender_email": "test@gmail.com\r\nBcc:x@y.com",
             "password": "pw",
